@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Finance Dashboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+  font-family: Arial, sans-serif;
+  margin: 0;
+  background: #f4f6f9;
+}
+
+header {
+  background: #1e293b;
+  color: white;
+  padding: 15px;
+  display: flex;
+  justify-content: space-between;
+}
+
+.container {
+  padding: 20px;
+}
+
+/* Cards */
+.cards {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.card {
+  flex: 1;
+  min-width: 200px;
+  background: white;
+  padding: 15px;
+  border-radius: 10px;
+}
+
+/* Charts */
+.charts {
+  display: flex;
+  gap: 20px;
+  margin-top: 20px;
+  flex-wrap: wrap;
+}
+
+.chart-box {
+  background: white;
+  padding: 15px;
+  border-radius: 10px;
+  flex: 1;
+  min-width: 300px;
+}
+
+/* Table */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 20px;
+  background: white;
+}
+
+th, td {
+  padding: 10px;
+  border-bottom: 1px solid #ddd;
+}
+
+th {
+  cursor: pointer;
+  background: #f1f1f1;
+}
+
+/* Controls */
+.controls {
+  margin-top: 20px;
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+input, select, button {
+  padding: 8px;
+}
+
+/* Insights */
+.insights {
+  margin-top: 20px;
+  background: white;
+  padding: 15px;
+  border-radius: 10px;
+}
+
+.hidden {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .cards, .charts {
+    flex-direction: column;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h2>Finance Dashboard</h2>
+  <div>
+    Role:
+    <select id="role">
+      <option value="viewer">Viewer</option>
+      <option value="admin">Admin</option>
+    </select>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- Summary Cards -->
+  <div class="cards">
+    <div class="card">Balance: ₹<span id="balance"></span></div>
+    <div class="card">Income: ₹<span id="income"></span></div>
+    <div class="card">Expenses: ₹<span id="expenses"></span></div>
+  </div>
+
+  <!-- Charts -->
+  <div class="charts">
+    <div class="chart-box">
+      <canvas id="lineChart"></canvas>
+    </div>
+    <div class="chart-box">
+      <canvas id="pieChart"></canvas>
+    </div>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <input type="text" id="search" placeholder="Search category">
+    <select id="filter">
+      <option value="all">All</option>
+      <option value="income">Income</option>
+      <option value="expense">Expense</option>
+    </select>
+    <button id="addBtn" class="hidden">Add Transaction</button>
+  </div>
+
+  <!-- Table -->
+  <table>
+    <thead>
+      <tr>
+        <th onclick="sortTable('date')">Date</th>
+        <th onclick="sortTable('amount')">Amount</th>
+        <th>Category</th>
+        <th>Type</th>
+      </tr>
+    </thead>
+    <tbody id="tableBody"></tbody>
+  </table>
+
+  <!-- Insights -->
+  <div class="insights">
+    <h3>Insights</h3>
+    <p id="topCategory"></p>
+    <p id="monthlyCompare"></p>
+  </div>
+
+</div>
+
+<script>
+// Mock Data
+let transactions = [
+  { date: "2026-04-01", amount: 5000, category: "Salary", type: "income" },
+  { date: "2026-04-02", amount: 200, category: "Food", type: "expense" },
+  { date: "2026-04-03", amount: 1000, category: "Freelance", type: "income" },
+  { date: "2026-04-04", amount: 800, category: "Shopping", type: "expense" },
+];
+
+let role = "viewer";
+
+// Summary Calculation
+function updateSummary() {
+  let income = transactions.filter(t => t.type === "income").reduce((a,b)=>a+b.amount,0);
+  let expenses = transactions.filter(t => t.type === "expense").reduce((a,b)=>a+b.amount,0);
+
+  document.getElementById("income").innerText = income;
+  document.getElementById("expenses").innerText = expenses;
+  document.getElementById("balance").innerText = income - expenses;
+}
+
+// Render Table
+function renderTable() {
+  let tbody = document.getElementById("tableBody");
+  tbody.innerHTML = "";
+
+  let search = document.getElementById("search").value.toLowerCase();
+  let filter = document.getElementById("filter").value;
+
+  let filtered = transactions.filter(t => {
+    return (filter === "all" || t.type === filter) &&
+           t.category.toLowerCase().includes(search);
+  });
+
+  filtered.forEach(t => {
+    tbody.innerHTML += `
+      <tr>
+        <td>${t.date}</td>
+        <td>${t.amount}</td>
+        <td>${t.category}</td>
+        <td>${t.type}</td>
+      </tr>
+    `;
+  });
+}
+
+// Sorting
+function sortTable(key) {
+  transactions.sort((a,b) => a[key] > b[key] ? 1 : -1);
+  renderTable();
+}
+
+// Charts
+let lineChart, pieChart;
+
+function renderCharts() {
+  let dates = transactions.map(t => t.date);
+  let amounts = transactions.map(t => t.amount);
+
+  if(lineChart) lineChart.destroy();
+  lineChart = new Chart(document.getElementById("lineChart"), {
+    type: 'line',
+    data: {
+      labels: dates,
+      datasets: [{
+        label: "Trend",
+        data: amounts
+      }]
+    }
+  });
+
+  let categories = {};
+  transactions.forEach(t => {
+    if(t.type === "expense") {
+      categories[t.category] = (categories[t.category] || 0) + t.amount;
+    }
+  });
+
+  if(pieChart) pieChart.destroy();
+  pieChart = new Chart(document.getElementById("pieChart"), {
+    type: 'pie',
+    data: {
+      labels: Object.keys(categories),
+      datasets: [{
+        data: Object.values(categories)
+      }]
+    }
+  });
+}
+
+// Insights
+function renderInsights() {
+  let expenses = transactions.filter(t => t.type === "expense");
+
+  let cat = {};
+  expenses.forEach(e => {
+    cat[e.category] = (cat[e.category] || 0) + e.amount;
+  });
+
+  let top = Object.keys(cat).reduce((a,b)=>cat[a]>cat[b]?a:b, Object.keys(cat)[0]);
+
+  document.getElementById("topCategory").innerText =
+    "Top spending category: " + (top || "N/A");
+
+  document.getElementById("monthlyCompare").innerText =
+    "Total transactions: " + transactions.length;
+}
+
+// Add Transaction
+document.getElementById("addBtn").onclick = () => {
+  let amount = prompt("Enter amount");
+  let category = prompt("Enter category");
+  let type = prompt("income or expense");
+
+  if(amount && category && type) {
+    transactions.push({
+      date: new Date().toISOString().split("T")[0],
+      amount: Number(amount),
+      category,
+      type
+    });
+
+    updateAll();
+  }
+};
+
+// Role Switch
+document.getElementById("role").onchange = (e) => {
+  role = e.target.value;
+  document.getElementById("addBtn").classList.toggle("hidden", role !== "admin");
+};
+
+// Events
+document.getElementById("search").oninput = renderTable;
+document.getElementById("filter").onchange = renderTable;
+
+// Update All
+function updateAll() {
+  updateSummary();
+  renderTable();
+  renderCharts();
+  renderInsights();
+}
+
+// Init
+updateAll();
+
+</script>
+
+</body>
+</html>
